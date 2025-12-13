@@ -5,33 +5,63 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Support\JwstHelper;
 use App\Services\RustApiService;
-use App\Repositories\CmsRepository;
+use App\Repositories\TelemetryRepository;
+use App\Services\AstronomyService;
 
 class DashboardController extends Controller
 {
-    public function index(RustApiService $rust, CmsRepository $cms)
+    public function index(RustApiService $rust, TelemetryRepository $telemetry)
     {
         $issResp = $rust->get('/last');
         $iss = ($issResp['ok'] ?? false) ? ($issResp['data'] ?? []) : [];
 
-        $cmsBlock = $cms->findBlock('dashboard_experiment');
-        $cmsHtml = $cmsBlock ? $this->sanitize($cmsBlock['content']) : '<div class="text-muted">блок не найден</div>';
+        // Preview data for all pages
+        $telemetryRows = $telemetry->latest(15);
+        
+        // OSDR preview
+        $osdrResp = $rust->get('/osdr/list?limit=20');
+        $osdrItems = [];
+        if (($osdrResp['ok'] ?? false)) {
+            $rawItems = $osdrResp['data']['items'] ?? [];
+            foreach ($rawItems as $row) {
+                $raw = $row['raw'] ?? [];
+                if (is_array($raw)) {
+                    foreach ($raw as $k => $v) {
+                        if (!is_array($v)) continue;
+                        if (is_string($k) && str_starts_with($k, 'OSD-')) {
+                            $osdrItems[] = [
+                                'dataset_id' => $k,
+                                'title' => $v['title'] ?? $v['name'] ?? basename(rtrim($v['REST_URL'] ?? $v['rest_url'] ?? '', '/')),
+                                'updated_at' => $row['updated_at'] ?? null,
+                            ];
+                            if (count($osdrItems) >= 15) break 2;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // JWST preview
+        $jwstItems = [];
+        try {
+            $jwstResp = $this->jwstFeed(new Request(['perPage' => 15]));
+            $jwstData = json_decode($jwstResp->getContent(), true);
+            $jwstItems = $jwstData['items'] ?? [];
+        } catch (\Exception $e) {
+            // ignore
+        }
 
-        // фронт сам дернёт /api/iss/trend
         return view('dashboard', [
             'iss' => $iss,
             'trend' => [],
-            'jw_gallery' => [], // не нужно сервером
-            'jw_observation_raw' => [],
-            'jw_observation_summary' => [],
-            'jw_observation_images' => [],
-            'jw_observation_files' => [],
             'metrics' => [
                 'iss_speed' => $iss['payload']['velocity'] ?? null,
                 'iss_alt'   => $iss['payload']['altitude'] ?? null,
                 'neo_total' => 0,
             ],
-            'cms_block' => $cmsHtml,
+            'telemetry' => $telemetryRows,
+            'osdr_preview' => $osdrItems,
+            'jwst_preview' => $jwstItems,
         ]);
     }
 

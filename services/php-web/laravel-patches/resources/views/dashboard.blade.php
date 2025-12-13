@@ -1,371 +1,452 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container pb-5">
-  {{-- верхние карточки --}}
-  <div class="row g-3 mb-2">
-    <div class="col-6 col-md-3"><div class="border rounded p-2 text-center">
-      <div class="small text-muted">Скорость МКС</div>
-      <div class="fs-4">{{ isset(($iss['payload'] ?? [])['velocity']) ? number_format($iss['payload']['velocity'],0,'',' ') : '—' }}</div>
-    </div></div>
-    <div class="col-6 col-md-3"><div class="border rounded p-2 text-center">
-      <div class="small text-muted">Высота МКС</div>
-      <div class="fs-4">{{ isset(($iss['payload'] ?? [])['altitude']) ? number_format($iss['payload']['altitude'],0,'',' ') : '—' }}</div>
-    </div></div>
+<div class="container py-4">
+  <div class="text-center mb-5">
+    <h1 class="display-5 fw-bold mb-3 hero-title">✨ Космический Центр Управления</h1>
+    <p class="lead" style="color: rgba(255,230,109,0.9); text-shadow: 0 0 20px rgba(255,230,109,0.5);">Мониторинг космических данных в реальном времени</p>
   </div>
 
-  <div class="row g-3">
-    {{-- левая колонка: JWST наблюдение (как раньше было под APOD можно держать своим блоком) --}}
-    <div class="col-lg-7">
-      <div class="card shadow-sm h-100">
-        <div class="card-body">
-          <h5 class="card-title">JWST — выбранное наблюдение</h5>
-          <div class="text-muted">Этот блок остаётся как был (JSON/сводка). Основная галерея ниже.</div>
+  {{-- Quick Stats --}}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card stat-card h-100">
+        <div class="card-body text-center">
+          <div class="stat-icon">🛰</div>
+          <div class="stat-value" id="issSpeed">—</div>
+          <div class="stat-label text-muted small">Скорость МКС, км/ч</div>
         </div>
       </div>
     </div>
-
-    {{-- правая колонка: карта МКС --}}
-    <div class="col-lg-5">
-      <div class="card shadow-sm h-100">
-        <div class="card-body">
-          <h5 class="card-title">МКС — положение и движение</h5>
-          <div id="map" class="rounded mb-2 border" style="height:300px"></div>
-          <div class="row g-2">
-            <div class="col-6"><canvas id="issSpeedChart" height="110"></canvas></div>
-            <div class="col-6"><canvas id="issAltChart"   height="110"></canvas></div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card h-100">
+        <div class="card-body text-center">
+          <div class="stat-icon">📍</div>
+          <div class="stat-value" id="issAlt">—</div>
+          <div class="stat-label text-muted small">Высота МКС, км</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card h-100">
+        <div class="card-body text-center">
+          <div class="stat-icon">📡</div>
+          <div class="stat-value" id="telemetryCount">{{ count($telemetry ?? []) }}</div>
+          <div class="stat-label text-muted small">Записей телеметрии</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card h-100">
+        <div class="card-body text-center">
+          <div class="stat-icon">⏱</div>
+          <div class="stat-value" id="uptime">{{ date('H:i') }}</div>
+          <div class="stat-label text-muted small">Время (UTC)</div>
           </div>
         </div>
       </div>
     </div>
 
-    {{-- НИЖНЯЯ ПОЛОСА: НОВАЯ ГАЛЕРЕЯ JWST --}}
+  {{-- Navigation Cards - Horizontal Layout --}}
+  <div class="row g-3 mb-4">
     <div class="col-12">
-      <div class="card shadow-sm">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <h5 class="card-title m-0">JWST — последние изображения</h5>
-            <form id="jwstFilter" class="row g-2 align-items-center">
-              <div class="col-auto">
-                <select class="form-select form-select-sm" name="source" id="srcSel">
-                  <option value="jpg" selected>Все JPG</option>
-                  <option value="suffix">По суффиксу</option>
-                  <option value="program">По программе</option>
-                </select>
-              </div>
-              <div class="col-auto">
-                <input type="text" class="form-control form-control-sm" name="suffix" id="suffixInp" placeholder="_cal / _thumb" style="width:140px;display:none">
-                <input type="text" class="form-control form-control-sm" name="program" id="progInp" placeholder="2734" style="width:110px;display:none">
-              </div>
-              <div class="col-auto">
-                <select class="form-select form-select-sm" name="instrument" style="width:130px">
-                  <option value="">Любой инструмент</option>
-                  <option>NIRCam</option><option>MIRI</option><option>NIRISS</option><option>NIRSpec</option><option>FGS</option>
-                </select>
-              </div>
-              <div class="col-auto">
-                <select class="form-select form-select-sm" name="perPage" style="width:90px">
-                  <option>12</option><option selected>24</option><option>36</option><option>48</option>
-                </select>
-              </div>
-              <div class="col-auto">
-                <button class="btn btn-sm btn-primary" type="submit">Показать</button>
-              </div>
-            </form>
+      <div class="card nav-horizontal-card">
+        <div class="card-body p-3">
+          <div class="row g-3 align-items-center">
+            <div class="col-6 col-md-2 text-center">
+              <a href="/iss" class="text-decoration-none nav-horizontal-item">
+                <div class="nav-horizontal-icon">🛰</div>
+                <div class="nav-horizontal-title">МКС</div>
+                <span class="badge bg-success badge-sm">Live</span>
+              </a>
+            </div>
+            <div class="col-6 col-md-2 text-center">
+              <a href="/telemetry" class="text-decoration-none nav-horizontal-item">
+                <div class="nav-horizontal-icon">📡</div>
+                <div class="nav-horizontal-title">Телеметрия</div>
+                <span class="badge bg-primary badge-sm">Export</span>
+              </a>
+            </div>
+            <div class="col-6 col-md-2 text-center">
+              <a href="/jwst" class="text-decoration-none nav-horizontal-item">
+                <div class="nav-horizontal-icon">🔭</div>
+                <div class="nav-horizontal-title">JWST</div>
+                <span class="badge bg-secondary badge-sm">Gallery</span>
+              </a>
+            </div>
+            <div class="col-6 col-md-2 text-center">
+              <a href="/astro" class="text-decoration-none nav-horizontal-item">
+                <div class="nav-horizontal-icon">🌠</div>
+                <div class="nav-horizontal-title">Астрономия</div>
+                <span class="badge bg-danger badge-sm">Events</span>
+              </a>
+            </div>
+            <div class="col-6 col-md-2 text-center">
+              <a href="/osdr" class="text-decoration-none nav-horizontal-item">
+                <div class="nav-horizontal-icon">📁</div>
+                <div class="nav-horizontal-title">OSDR</div>
+                <span class="badge bg-info badge-sm">Data</span>
+              </a>
+            </div>
           </div>
-
-          <style>
-            .jwst-slider{position:relative}
-            .jwst-track{
-              display:flex; gap:.75rem; overflow:auto; scroll-snap-type:x mandatory; padding:.25rem;
-            }
-            .jwst-item{flex:0 0 180px; scroll-snap-align:start}
-            .jwst-item img{width:100%; height:180px; object-fit:cover; border-radius:.5rem}
-            .jwst-cap{font-size:.85rem; margin-top:.25rem}
-            .jwst-nav{position:absolute; top:40%; transform:translateY(-50%); z-index:2}
-            .jwst-prev{left:-.25rem} .jwst-next{right:-.25rem}
-          </style>
-
-          <div class="jwst-slider">
-            <button class="btn btn-light border jwst-nav jwst-prev" type="button" aria-label="Prev">‹</button>
-            <div id="jwstTrack" class="jwst-track border rounded"></div>
-            <button class="btn btn-light border jwst-nav jwst-next" type="button" aria-label="Next">›</button>
-          </div>
-
-          <div id="jwstInfo" class="small text-muted mt-2"></div>
         </div>
       </div>
     </div>
   </div>
-</div>
 
-<script>
-document.addEventListener('DOMContentLoaded', async function () {
-  // ====== карта и графики МКС (как раньше) ======
-  if (typeof L !== 'undefined' && typeof Chart !== 'undefined') {
-    const last = @json(($iss['payload'] ?? []));
-    let lat0 = Number(last.latitude || 0), lon0 = Number(last.longitude || 0);
-    const map = L.map('map', { attributionControl:false }).setView([lat0||0, lon0||0], lat0?3:2);
-    L.tileLayer('https://{s}.tile.openstreetmap.de/{z}/{x}/{y}.png', { noWrap:true }).addTo(map);
-    const trail  = L.polyline([], {weight:3}).addTo(map);
-    const marker = L.marker([lat0||0, lon0||0]).addTo(map).bindPopup('МКС');
-
-    const speedChart = new Chart(document.getElementById('issSpeedChart'), {
-      type: 'line', data: { labels: [], datasets: [{ label: 'Скорость', data: [] }] },
-      options: { responsive: true, scales: { x: { display: false } } }
-    });
-    const altChart = new Chart(document.getElementById('issAltChart'), {
-      type: 'line', data: { labels: [], datasets: [{ label: 'Высота', data: [] }] },
-      options: { responsive: true, scales: { x: { display: false } } }
-    });
-
-    async function loadTrend() {
-      try {
-        const r = await fetch('/api/iss/trend?limit=240');
-        const js = await r.json();
-        const data = js.data ?? js;
-        const pts = Array.isArray(data.points) ? data.points.map(p => [p.lat, p.lon]) : [];
-        if (pts.length) {
-          trail.setLatLngs(pts);
-          marker.setLatLng(pts[pts.length-1]);
-        }
-        const t = (data.points||[]).map(p => new Date(p.at).toLocaleTimeString());
-        speedChart.data.labels = t;
-        speedChart.data.datasets[0].data = (data.points||[]).map(p => p.velocity);
-        speedChart.update();
-        altChart.data.labels = t;
-        altChart.data.datasets[0].data = (data.points||[]).map(p => p.altitude);
-        altChart.update();
-      } catch(e) {}
-    }
-    loadTrend();
-    setInterval(loadTrend, 15000);
-  }
-
-  // ====== JWST ГАЛЕРЕЯ ======
-  const track = document.getElementById('jwstTrack');
-  const info  = document.getElementById('jwstInfo');
-  const form  = document.getElementById('jwstFilter');
-  const srcSel = document.getElementById('srcSel');
-  const sfxInp = document.getElementById('suffixInp');
-  const progInp= document.getElementById('progInp');
-
-  function toggleInputs(){
-    sfxInp.style.display  = (srcSel.value==='suffix')  ? '' : 'none';
-    progInp.style.display = (srcSel.value==='program') ? '' : 'none';
-  }
-  srcSel.addEventListener('change', toggleInputs); toggleInputs();
-
-  async function loadFeed(qs){
-    track.innerHTML = '<div class="p-3 text-muted">Загрузка…</div>';
-    info.textContent= '';
-    try{
-      const url = '/api/jwst/feed?'+new URLSearchParams(qs).toString();
-      const r = await fetch(url);
-      const js = await r.json();
-      track.innerHTML = '';
-      (js.items||[]).forEach(it=>{
-        const fig = document.createElement('figure');
-        fig.className = 'jwst-item m-0';
-        fig.innerHTML = `
-          <a href="${it.link||it.url}" target="_blank" rel="noreferrer">
-            <img loading="lazy" src="${it.url}" alt="JWST">
-          </a>
-          <figcaption class="jwst-cap">${(it.caption||'').replaceAll('<','&lt;')}</figcaption>`;
-        track.appendChild(fig);
-      });
-      info.textContent = `Источник: ${js.source} · Показано ${js.count||0}`;
-    }catch(e){
-      track.innerHTML = '<div class="p-3 text-danger">Ошибка загрузки</div>';
-    }
-  }
-
-  form.addEventListener('submit', function(ev){
-    ev.preventDefault();
-    const fd = new FormData(form);
-    const q = Object.fromEntries(fd.entries());
-    loadFeed(q);
-  });
-
-  // навигация
-  document.querySelector('.jwst-prev').addEventListener('click', ()=> track.scrollBy({left:-600, behavior:'smooth'}));
-  document.querySelector('.jwst-next').addEventListener('click', ()=> track.scrollBy({left: 600, behavior:'smooth'}));
-
-  // стартовые данные
-  loadFeed({source:'jpg', perPage:24});
-});
-</script>
-@endsection
-
-    <!-- ASTRO — события -->
-    <div class="col-12 order-first mt-3">
-      <div class="card shadow-sm">
+  {{-- Preview: ISS --}}
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>🛰 МКС — Траектория</strong>
+          <a href="/iss" class="btn btn-sm btn-primary">Открыть →</a>
+        </div>
+        <div class="card-body p-0">
+          <div id="map" style="height:280px;border-radius:0 0 8px 8px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>📊 Показатели МКС</strong>
+        </div>
         <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <h5 class="card-title m-0">Астрономические события (AstronomyAPI)</h5>
-            <form id="astroForm" class="row g-2 align-items-center">
-              <div class="col-auto">
-                <input type="text" class="form-control form-control-sm" name="body" value="sun" placeholder="body (sun/moon)">
-              </div>
-              <div class="col-auto">
-                <input type="text" inputmode="decimal" pattern="[-+0-9.,]*" class="form-control form-control-sm" name="lat" value="55.7558" placeholder="lat">
-              </div>
-              <div class="col-auto">
-                <input type="text" inputmode="decimal" pattern="[-+0-9.,]*" class="form-control form-control-sm" name="lon" value="37.6176" placeholder="lon">
-              </div>
-              <div class="col-auto">
-                <input type="number" min="1" max="366" class="form-control form-control-sm" name="days" value="7" style="width:90px" title="дней (макс 366)">
-              </div>
-              <div class="col-auto">
-                <button class="btn btn-sm btn-primary" type="submit">Показать</button>
-              </div>
-            </form>
+          <div class="row g-2">
+            <div class="col-6">
+              <div class="text-muted small">Широта</div>
+              <div id="previewLat" class="fw-bold" style="color: #ff6b9d;">—</div>
+            </div>
+            <div class="col-6">
+              <div class="text-muted small">Долгота</div>
+              <div id="previewLon" class="fw-bold" style="color: #4ecdc4;">—</div>
+            </div>
+            <div class="col-6">
+              <div class="text-muted small">Высота (км)</div>
+              <div id="previewAlt" class="fw-bold" style="color: #ff6b9d;">—</div>
+            </div>
+            <div class="col-6">
+              <div class="text-muted small">Скорость (км/ч)</div>
+              <div id="previewVel" class="fw-bold" style="color: #4ecdc4;">—</div>
+            </div>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-          <div class="table-responsive">
-            <table class="table table-sm align-middle">
-              <thead>
-                <tr><th>#</th><th>Тело</th><th>Событие</th><th>Когда (UTC)</th><th>Дополнительно</th></tr>
+  {{-- Preview: Telemetry --}}
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>📡 Телеметрия</strong>
+          <a href="/telemetry" class="btn btn-sm btn-primary">Все данные →</a>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:320px;overflow:auto">
+            <table class="table table-sm table-hover mb-0">
+              <thead class="table-dark sticky-top">
+                <tr><th>Время</th><th>Напряжение</th><th>Температура</th><th>Файл</th></tr>
               </thead>
-              <tbody id="astroBody">
-                <tr><td colspan="5" class="text-muted">нет данных</td></tr>
+              <tbody>
+                @forelse(($telemetry ?? []) as $row)
+                  <tr>
+                    <td><code class="small">{{ substr($row['recorded_at'], 11, 8) }}</code></td>
+                    <td>{{ number_format($row['voltage'], 1) }} V</td>
+                    <td>{{ number_format($row['temp'], 1) }}°</td>
+                    <td class="small text-truncate" style="max-width:150px" title="{{ $row['source_file'] }}">{{ $row['source_file'] }}</td>
+                  </tr>
+                @empty
+                  <tr><td colspan="4" class="text-muted text-center">нет данных</td></tr>
+                @endforelse
               </tbody>
             </table>
           </div>
-
-          <details class="mt-2">
-            <summary>Полный JSON</summary>
-            <pre id="astroRaw" class="bg-light rounded p-2 small m-0" style="white-space:pre-wrap"></pre>
-          </details>
         </div>
       </div>
     </div>
-
-    <script>
-      document.addEventListener('DOMContentLoaded', () => {
-        const form = document.getElementById('astroForm');
-        const body = document.getElementById('astroBody');
-        const raw  = document.getElementById('astroRaw');
-
-        function normalize(node){
-          const name = node.name || node.body || node.object || node.target || '';
-          const type = node.type || node.event_type || node.category || node.kind || '';
-          const when = node.time || node.date || node.occursAt || node.peak || node.instant || '';
-          const extra = node.magnitude || node.mag || node.altitude || node.note || '';
-          return {name, type, when, extra};
-        }
-
-        function toNumber(val, min, max){
-          const num = parseFloat(String(val).replace(',', '.'));
-          if (!Number.isFinite(num)) return null;
-          if (typeof min === 'number' && num < min) return null;
-          if (typeof max === 'number' && num > max) return null;
-          return num;
-        }
-
-        async function load(q){
-          body.innerHTML = '<tr><td colspan="5" class="text-muted">Загрузка…</td></tr>';
-          const lat = toNumber(q.lat, -90, 90);
-          const lon = toNumber(q.lon, -180, 180);
-          const days = Math.max(1, Math.min(366, parseInt(q.days || '7', 10) || 7));
-          if (lat === null || lon === null) {
-            body.innerHTML = '<tr><td colspan="5" class="text-danger">некорректные координаты (lat -90..90, lon -180..180)</td></tr>';
-            raw.textContent = '';
-            return;
-          }
-          const url = '/api/astro/events?' + new URLSearchParams({lat, lon, days, body: q.body || 'sun'}).toString();
-          try{
-            const r  = await fetch(url);
-            const js = await r.json();
-            const payload = js.data ?? js;
-            const data = payload.data ?? payload;
-            raw.textContent = JSON.stringify(data, null, 2);
-
-            const flat = [];
-            const rows = data.rows || [];
-            rows.forEach(row => {
-              const bodyName = row.body?.name || row.body?.id || '—';
-              (row.events || []).forEach(ev => {
-                const type = ev.type || ev.event_type || ev.category || ev.kind || '';
-                const when = ev.date || ev.time || ev.peak?.date || ev.eventHighlights?.peak?.date || ev.rise || ev.set || '';
-                const extra = ev.extraInfo?.magnitude
-                  ?? ev.extraInfo?.phase?.string
-                  ?? ev.eventHighlights?.peak?.altitude
-                  ?? ev.eventHighlights?.peak?.altitude?.degrees
-                  ?? ev.eventHighlights?.peak?.altitude?.string
-                  ?? '';
-                flat.push({name: bodyName, type, when, extra});
-              });
-            });
-
-            // fallback: позиции, если событий нет
-            if (!flat.length && Array.isArray(data.positions_rows)) {
-              data.positions_rows.forEach(row => {
-                const bodyName = row.body?.name || row.body?.id || '—';
-                (row.positions || []).forEach(p => {
-                  const when = p.date || '';
-                  const alt = p.position?.horizontal?.altitude?.string || p.position?.horizontal?.altitude?.degrees || '';
-                  const az  = p.position?.horizontal?.azimuth?.string  || p.position?.horizontal?.azimuth?.degrees  || '';
-                  const mag = p.extraInfo?.magnitude ?? '';
-                  const dist = p.distance?.fromEarth?.km ?? p.distance?.fromEarth?.au ?? '';
-                  const extra = `alt ${alt || '—'}, az ${az || '—'}, mag ${mag || '—'}, dist ${dist || '—'}`;
-                  flat.push({name: bodyName, type: 'position', when, extra});
-                });
-              });
-            }
-
-            if (!flat.length) {
-              body.innerHTML = '<tr><td colspan="5" class="text-muted">события не найдены (ответ API)</td></tr>';
-              return;
-            }
-            body.innerHTML = flat.slice(0,200).map((r,i)=>`
-              <tr>
-                <td>${i+1}</td>
-                <td>${r.name}</td>
-                <td>${r.type || '—'}</td>
-                <td><code>${r.when || '—'}</code></td>
-                <td>${r.extra || '—'}</td>
-              </tr>
-            `).join('');
-          }catch(e){
-            body.innerHTML = '<tr><td colspan="5" class="text-danger">ошибка загрузки</td></tr>';
-          }
-        }
-
-        form.addEventListener('submit', ev=>{
-          ev.preventDefault();
-          const q = Object.fromEntries(new FormData(form).entries());
-          load(q);
-        });
-
-        // автозагрузка
-        load({lat: form.lat.value, lon: form.lon.value, days: form.days.value});
-      });
-    </script>
-
-
-{{-- ===== CMS-блок (через репозиторий) ===== --}}
-<div class="card mt-3">
-  <div class="card-header fw-semibold">CMS — блок из БД</div>
-  <div class="card-body">
-    {!! $cms_block !!}
   </div>
+
+  {{-- Preview: OSDR --}}
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>📁 NASA OSDR</strong>
+          <a href="/osdr" class="btn btn-sm btn-primary">Все датасеты →</a>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:320px;overflow:auto">
+            <table class="table table-sm table-hover mb-0">
+              <thead class="table-dark sticky-top">
+                <tr><th>Dataset ID</th><th>Название</th><th>Обновлено</th></tr>
+              </thead>
+              <tbody>
+                @forelse(($osdr_preview ?? []) as $item)
+                  <tr>
+                    <td><code class="small">{{ $item['dataset_id'] ?? '—' }}</code></td>
+                    <td class="text-truncate" style="max-width:400px" title="{{ $item['title'] ?? '' }}">{{ $item['title'] ?? '—' }}</td>
+                    <td class="small">{{ $item['updated_at'] ? substr($item['updated_at'], 0, 10) : '—' }}</td>
+                  </tr>
+                @empty
+                  <tr><td colspan="3" class="text-muted text-center">нет данных</td></tr>
+                @endforelse
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- Preview: JWST --}}
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>🔭 JWST Галерея</strong>
+          <a href="/jwst" class="btn btn-sm btn-primary">Все изображения →</a>
+        </div>
+        <div class="card-body">
+          <div id="jwstPreview" class="row g-2">
+            <div class="col-12 text-muted text-center">Загрузка...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- Preview: Astro --}}
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="card preview-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong>🌠 Астрономические события</strong>
+          <a href="/astro" class="btn btn-sm btn-primary">Все события →</a>
+        </div>
+        <div class="card-body">
+          <div id="astroPreview" class="text-muted text-center">Загрузка...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-  if (window.L && window._issMapTileLayer) {
-    const map  = window._issMap;
-    let   tl   = window._issMapTileLayer;
-    tl.on('tileerror', () => {
-      try {
-        map.removeLayer(tl);
-      } catch(e) {}
-      tl = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: ''});
-      tl.addTo(map);
-      window._issMapTileLayer = tl;
-    });
+<style>
+  .hero-title {
+    background: linear-gradient(135deg, #ff6b9d, #4ecdc4, #ffe66d, #ff6b9d);
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: heroGlow 4s ease-in-out infinite, gradientFlow 6s ease infinite;
+    text-shadow: 0 0 40px rgba(255,107,157,0.5);
+    position: relative;
   }
+  @keyframes heroGlow {
+    0%, 100% { filter: brightness(1) drop-shadow(0 0 20px rgba(255,107,157,0.4)); }
+    50% { filter: brightness(1.3) drop-shadow(0 0 30px rgba(78,205,196,0.5)); }
+  }
+  @keyframes gradientFlow {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  .stat-card {
+    transition: transform 0.3s, box-shadow 0.3s;
+    animation: statFadeIn 0.5s ease-out backwards;
+  }
+  .stat-card:nth-child(1) { animation-delay: 0s; }
+  .stat-card:nth-child(2) { animation-delay: 0.1s; }
+  .stat-card:nth-child(3) { animation-delay: 0.2s; }
+  .stat-card:nth-child(4) { animation-delay: 0.3s; }
+  .stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 30px rgba(138,208,255,0.2);
+  }
+  .stat-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+  .stat-value { 
+    font-size: 1.75rem; 
+    font-weight: 600; 
+    background: linear-gradient(135deg, #ff6b9d, #4ecdc4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: 0 0 20px rgba(255,107,157,0.4);
+  }
+
+  @keyframes statFadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .nav-horizontal-card {
+    background: linear-gradient(135deg, rgba(255,107,157,0.1), rgba(78,205,196,0.1));
+    border: 1px solid rgba(255,107,157,0.3);
+  }
+  .nav-horizontal-item {
+    display: block;
+    padding: 1rem 0.5rem;
+    border-radius: 12px;
+    transition: all 0.3s;
+    color: inherit;
+  }
+  .nav-horizontal-item:hover {
+    background: rgba(255,107,157,0.15);
+    transform: translateY(-3px);
+    color: inherit;
+  }
+  .nav-horizontal-icon {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+    filter: drop-shadow(0 0 8px rgba(255,107,157,0.5));
+  }
+  .nav-horizontal-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+    color: #e8edf7;
+  }
+  .badge-sm {
+    font-size: 0.65rem;
+    padding: 0.2rem 0.4rem;
+  }
+
+  .preview-card {
+    border: 2px solid rgba(78,205,196,0.3);
+    background: linear-gradient(135deg, rgba(30,30,50,0.7), rgba(20,20,40,0.5));
+  }
+  .preview-card:hover {
+    border-color: rgba(255,107,157,0.5);
+    box-shadow: 0 15px 40px rgba(78,205,196,0.2);
+  }
+  .preview-image-container {
+    transition: transform 0.3s;
+  }
+  .preview-image-container:hover {
+    transform: scale(1.05);
+  }
+  .preview-image-caption {
+    color: #e8edf7;
+    font-size: 0.75rem;
+  }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  // Update time
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('uptime').textContent = 
+      now.getUTCHours().toString().padStart(2,'0') + ':' + 
+      now.getUTCMinutes().toString().padStart(2,'0');
+  }, 1000);
+
+  // Load ISS data
+  async function loadIssData() {
+    try {
+      const r = await fetch('/api/iss/last');
+      const js = await r.json();
+      const data = js.data ?? js;
+      const p = data.payload ?? data;
+      if (p.velocity) document.getElementById('issSpeed').textContent = Math.round(p.velocity).toLocaleString();
+      if (p.altitude) document.getElementById('issAlt').textContent = Math.round(p.altitude).toLocaleString();
+      if (p.latitude) document.getElementById('previewLat').textContent = parseFloat(p.latitude).toFixed(4);
+      if (p.longitude) document.getElementById('previewLon').textContent = parseFloat(p.longitude).toFixed(4);
+      if (p.altitude) document.getElementById('previewAlt').textContent = parseFloat(p.altitude).toFixed(2);
+      if (p.velocity) document.getElementById('previewVel').textContent = Math.round(p.velocity).toLocaleString();
+      return p;
+    } catch(e) {
+      return null;
+    }
+  }
+  loadIssData();
+
+  // Mini Map
+  if (typeof L !== 'undefined') {
+    const map = L.map('map', { attributionControl: false }).setView([0, 0], 1);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    const marker = L.marker([0, 0]).addTo(map).bindPopup('МКС');
+
+    async function updateMap() {
+      const p = await loadIssData();
+      if (p && p.latitude && p.longitude) {
+        const lat = parseFloat(p.latitude);
+        const lon = parseFloat(p.longitude);
+        marker.setLatLng([lat, lon]);
+        map.setView([lat, lon], 3);
+      }
+    }
+    updateMap();
+    setInterval(updateMap, 30000);
+  }
+
+  // Load JWST Preview
+  async function loadJwstPreview() {
+    try {
+      const r = await fetch('/api/jwst/feed?perPage=15');
+      const js = await r.json();
+      const items = js.items || [];
+      const container = document.getElementById('jwstPreview');
+      if (!items.length) {
+        container.innerHTML = '<div class="col-12 text-muted text-center">нет данных</div>';
+        return;
+      }
+      container.innerHTML = items.slice(0, 15).map(item => `
+        <div class="col-6 col-md-3 col-lg-2">
+          <a href="${item.link || item.url}" target="_blank" class="text-decoration-none">
+            <div class="preview-image-container">
+              <img src="${item.url}" alt="${item.caption}" class="img-fluid rounded" style="width:100%;height:120px;object-fit:cover;border:2px solid rgba(255,107,157,0.3);">
+              <div class="preview-image-caption small text-truncate mt-1" title="${item.caption}">${item.caption}</div>
+            </div>
+          </a>
+        </div>
+      `).join('');
+    } catch(e) {
+      document.getElementById('jwstPreview').innerHTML = '<div class="col-12 text-muted text-center">ошибка загрузки</div>';
+    }
+  }
+  loadJwstPreview();
+
+  // Load Astro Preview
+  async function loadAstroPreview() {
+    try {
+      const r = await fetch('/api/astro/events?body=sun&days=30&lat=55.7558&lon=37.6176');
+      const js = await r.json();
+      const data = js.data || {};
+      const rows = data.rows || [];
+      const container = document.getElementById('astroPreview');
+      if (!rows.length || !rows[0].events || !rows[0].events.length) {
+        container.innerHTML = '<div class="text-muted">События не найдены</div>';
+        return;
+      }
+      const events = rows[0].events.slice(0, 15);
+      container.innerHTML = `
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-dark">
+              <tr><th>Дата</th><th>Тип события</th><th>Тело</th></tr>
+            </thead>
+            <tbody>
+              ${events.map(ev => `
+                <tr>
+                  <td><code class="small">${ev.rise ? new Date(ev.rise).toLocaleDateString('ru-RU') : '—'}</code></td>
+                  <td>${ev.type || '—'}</td>
+                  <td>${rows[0].body?.name || 'Sun'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } catch(e) {
+      document.getElementById('astroPreview').innerHTML = '<div class="text-muted">ошибка загрузки</div>';
+    }
+  }
+  loadAstroPreview();
 });
 </script>
-
+@endsection
